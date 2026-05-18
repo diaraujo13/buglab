@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BUGLAB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #1e1e2f;
+            --panel-bg: #2a2a40;
+            --primary: #ff4757;
+            --secondary: #2ed573;
+            --accent: #1e90ff;
+            --text-main: #f1f2f6;
+        }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Nunito', sans-serif;
+            height: 100%;
+            overflow: hidden;
+            user-select: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #game-root {
+            width: 900px;
+            height: 650px;
+            max-width: 100vw;
+            max-height: 100vh;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            border: 4px solid #57606f;
+            border-radius: 16px;
+            overflow: hidden;
+            background-color: var(--panel-bg);
+        }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <div id="game-root"></div>
+
+    <script>
+    // ============================================================
+    //  BUGLAB — versão Phaser 3
+    //  Trabalho para conclusão da disciplina de Engenharia de
+    //  Software para Educação. Membros: Izaías Araújo, Djany, Maiara.
+    // ============================================================
+
+    const GAME_WIDTH = 900;
+    const GAME_HEIGHT = 650;
+
+    const COLORS = {
+        bg:         0x1e1e2f,
+        panel:      0x2a2a40,
+        panelDark:  0x1a1a24,
+        card:       0x353b48,
+        border:     0x57606f,
+        primary:    0xff4757,
+        secondary:  0x2ed573,
+        accent:     0x1e90ff,
+        yellow:     0xffa502,
+        gold:       0xffd34e,
+        textMain:   0xf1f2f6,
+        textDim:    0x747d8c,
+        green:      0x27ae60,
+        red:        0xc0392b
+    };
+
+    const MOOD_EMOJIS = ['😡', '😠', '😐', '🙂', '🤩'];
+
+    const ALL_CANDIDATES = [
+        { id: 'fe', name: 'Zeca', role: 'Frontend', emoji: '🎨', color: '#ff79c6', prog: 35, bugFix: 0, cost: 20, desc: 'Avança rápido, mas cria muitos bugs visuais.', actionName: 'Codar UI' },
+        { id: 'be', name: 'Bia', role: 'Backend Ruby', emoji: '💎', color: '#ff5555', prog: 30, bugFix: 10, cost: 25, desc: 'Lógica forte. Progresso sólido e arruma alguns bugs.', actionName: 'Codar API' },
+        { id: 'se', name: 'Sênior', role: 'Staff Eng.', emoji: '🧙', color: '#bd93f9', prog: 45, bugFix: 20, cost: 40, desc: 'Faz tudo perfeitamente, mas cansa rápido.', actionName: 'Arquitetura' },
+        { id: 'tl', name: 'Chefe', role: 'Tech Lead', emoji: '👔', color: '#8be9fd', prog: 10, bugFix: 5, cost: 10, desc: 'Recupera a energia de todo o resto do time.', actionName: 'Ajudar Time' },
+        { id: 'qa', name: 'Léo', role: 'Analista QA', emoji: '🕵', color: '#f1fa8c', prog: 0, bugFix: 40, cost: 20, desc: 'Especialista em qualidade. Remove dezenas de bugs.', actionName: 'Caçar Bugs' },
+        { id: 'te', name: 'Dani', role: 'Tester', emoji: '📱', color: '#ffb86c', prog: 5, bugFix: 25, cost: 10, desc: 'Resolve bugs gastando pouca energia.', actionName: 'Testar Tudo' },
+        { id: 'fs', name: 'Max', role: 'Full Stack', emoji: '🥞', color: '#50fa7b', prog: 25, bugFix: 15, cost: 30, desc: 'Equilibrado em tudo, mas cansa rápido.', actionName: 'Fazer Tudo' },
+        { id: 'net', name: 'Rafa', role: 'Redes', emoji: '📡', color: '#8be9fd', prog: 10, bugFix: 5, cost: 10, desc: 'Wi-Fi nunca cai. Sua habilidade dá +2 Ações no dia!', actionName: 'Ajustar Rota' },
+        { id: 'devops', name: 'Vivi', role: 'DevOps', emoji: '♾', color: '#6272a4', prog: 30, bugFix: 5, cost: 15, desc: 'Progresso alto, custo baixo, mas bebe muito café!', actionName: 'Rodar Pipeline' },
+        { id: 'dba', name: 'Beto', role: 'DBA', emoji: '🗄', color: '#8be9fd', prog: 15, bugFix: 10, cost: 20, desc: 'Otimiza sem gerar lentidão.', actionName: 'Otimizar DB' },
+        { id: 'sre', name: 'Ana', role: 'SRE', emoji: '🚨', color: '#ff5555', prog: 10, bugFix: 20, cost: 15, desc: 'Apaga incêndios de bugs rapidamente!', actionName: 'Apagar Fogo' }
+    ];
+
+    const FEATURE_LIST = [
+        {
+            level: 1, name: 'Projeto Base', cost: 0, required: 100, reward: 150,
+            reqFunc: ["A baladeira precisa ter formato de 'Y'.", "Possível segurar firme com apenas uma mão."],
+            reqNFunc: ['Material: Madeira resistente do quintal.', 'Design: Lisa, sem farpas.'],
+            tasks: [
+                { id: 1, text: '1. Desenhar a planta no papel' },
+                { id: 2, text: '2. Comprar madeira boa' },
+                { id: 3, text: '3. Serrar no formato em "Y"' },
+                { id: 4, text: '4. Lixar para tirar farpas' }
+            ],
+            correctOrder: [1, 2, 3, 4]
+        },
+        {
+            level: 2, name: 'Elástico de Borracha', cost: 100, required: 200, reward: 300,
+            reqFunc: ['O elástico deve amarrar nas duas pontas do "Y".', 'Deve puxar a munição para trás.'],
+            reqNFunc: ['Esticar pelo menos 30cm sem estourar.', 'Borracha resistente ao sol.'],
+            tasks: [
+                { id: 1, text: '1. Comprar borracha esticável' },
+                { id: 2, text: '2. Medir o tamanho exato' },
+                { id: 3, text: '3. Amarrar nas pontas do Y' }
+            ],
+            correctOrder: [1, 2, 3]
+        },
+        {
+            level: 3, name: 'Suporte de Couro', cost: 250, required: 300, reward: 500,
+            reqFunc: ['Suporte fica no centro do elástico.', 'Segura uma pedrinha sem cair.'],
+            reqNFunc: ['Macio para não machucar os dedos.', 'Parecer item de profissional.'],
+            tasks: [
+                { id: 1, text: '1. Cortar um pedaço de couro' },
+                { id: 2, text: '2. Fazer furos laterais' },
+                { id: 3, text: '3. Ligar no meio do elástico' },
+                { id: 4, text: '4. Testar com uma pedra' }
+            ],
+            correctOrder: [1, 2, 3, 4]
+        },
+        {
+            level: 4, name: 'Mira Laser', cost: 350, required: 380, reward: 700,
+            reqFunc: ['Apontar um ponto vermelho onde a pedra cairá.', 'Ligar/desligar com botão simples.'],
+            reqNFunc: ['Bateria deve durar 1 hora.', 'Resistente a quedas.'],
+            tasks: [
+                { id: 1, text: '1. Comprar módulo laser' },
+                { id: 2, text: '2. Soldar fios na bateria' },
+                { id: 3, text: '3. Acoplar no cabo do "Y"' },
+                { id: 4, text: '4. Calibrar a mira' }
+            ],
+            correctOrder: [1, 2, 3, 4]
+        }
+    ];
+
+    // -------------------------------------------------------------
+    //  Estado global (compartilhado entre cenas via Phaser.registry)
+    // -------------------------------------------------------------
+    const initialState = () => ({
+        sprint: 1,
+        day: 1,
+        totalDays: 1,
+        maxDays: 5,
+        clientMood: 4,
+        actionsLeft: 4,
+        coffee: 100,
+        money: 100,
+        bugs: 0,
+        progress: 0,
+        requiredProgress: 100,
+        productLevel: 0,
+        currentFeature: null,
+        selectedTeamIds: [],
+        myTeam: [],
+        currentBacklogOrder: []
+    });
+
+    // =============================================================
+    //  Utilitários de UI
+    // =============================================================
+    function makeButton(scene, x, y, w, h, label, opts = {}) {
+        const colorTop = opts.color ?? COLORS.accent;
+        const colorShadow = opts.shadow ?? 0x0984e3;
+        const container = scene.add.container(x, y);
+        const shadow = scene.add.rectangle(0, 4, w, h, colorShadow, 1).setOrigin(0.5);
+        const face = scene.add.rectangle(0, 0, w, h, colorTop, 1).setOrigin(0.5).setStrokeStyle(2, 0xffffff);
+        const text = scene.add.text(0, 0, label, {
+            fontFamily: '"Press Start 2P", cursive',
+            fontSize: opts.fontSize ?? '11px',
+            color: '#ffffff',
+            align: 'center',
+            wordWrap: { width: w - 12 }
+        }).setOrigin(0.5);
+        container.add([shadow, face, text]);
+        container.setSize(w, h);
+        container.face = face;
+        container.text = text;
+        container.shadow = shadow;
+        container.enabled = true;
+
+        face.setInteractive({ useHandCursor: true });
+        face.on('pointerdown', () => {
+            if (!container.enabled) return;
+            face.y = 4;
+            text.y = 4;
+            shadow.setAlpha(0);
+        });
+        face.on('pointerup', () => {
+            if (!container.enabled) return;
+            face.y = 0;
+            text.y = 0;
+            shadow.setAlpha(1);
+            opts.onClick && opts.onClick();
+        });
+        face.on('pointerout', () => {
+            face.y = 0;
+            text.y = 0;
+            shadow.setAlpha(1);
+        });
+
+        container.setEnabled = (on) => {
+            container.enabled = on;
+            face.setFillStyle(on ? colorTop : COLORS.textDim);
+            shadow.setFillStyle(on ? colorShadow : COLORS.border);
+            text.setAlpha(on ? 1 : 0.6);
+        };
+        container.setLabel = (newLabel) => text.setText(newLabel);
+        return container;
+    }
+
+    function makePanel(scene, x, y, w, h, opts = {}) {
+        const fill = opts.fill ?? COLORS.card;
+        const stroke = opts.stroke ?? COLORS.border;
+        const rect = scene.add.rectangle(x, y, w, h, fill, opts.alpha ?? 1)
+            .setOrigin(opts.originX ?? 0.5, opts.originY ?? 0.5)
+            .setStrokeStyle(2, stroke);
+        return rect;
+    }
+
+    function floatingText(scene, x, y, text, color = '#2ed573') {
+        const t = scene.add.text(x, y, text, {
+            fontFamily: 'Nunito, sans-serif',
+            fontSize: '16px',
+            color,
+            fontStyle: 'bold',
+            stroke: '#000',
+            strokeThickness: 3
+        }).setOrigin(0.5).setDepth(1000);
+        scene.tweens.add({
+            targets: t,
+            y: y - 50,
+            alpha: 0,
+            duration: 1000,
+            ease: 'Cubic.easeOut',
+            onComplete: () => t.destroy()
+        });
+    }
+
+    // =============================================================
+    //  HUD — header com sprint/dia/recursos (sempre visível)
+    // =============================================================
+    class HudScene extends Phaser.Scene {
+        constructor() { super({ key: 'HudScene' }); }
+        create() {
+            this.add.rectangle(0, 0, GAME_WIDTH, 70, COLORS.panelDark).setOrigin(0, 0);
+            this.add.rectangle(0, 70, GAME_WIDTH, 4, COLORS.border).setOrigin(0, 0);
+
+            this.title = this.add.text(16, 12, 'BUGLAB', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '16px', color: '#ffd34e'
+            });
+            this.subtitle = this.add.text(16, 38, 'Sprint 1 | Dia 1/5 | Total: 1', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '12px', color: '#cfd2d6', fontStyle: 'bold'
+            });
+
+            const labels = ['Cliente', 'Moedas', 'Bugs', 'Ações', 'Café'];
+            this.stats = {};
+            const startX = 250;
+            const w = 120;
+            labels.forEach((lbl, i) => {
+                const x = startX + i * (w + 6);
+                this.add.rectangle(x, 12, w, 50, 0x111119, 1).setOrigin(0, 0).setStrokeStyle(1, COLORS.border);
+                this.add.text(x + w / 2, 18, lbl.toUpperCase(), {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '10px', color: '#9aa1ab', fontStyle: 'bold'
+                }).setOrigin(0.5, 0);
+                this.stats[lbl] = this.add.text(x + w / 2, 38, '', {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '16px', color: '#ffffff', fontStyle: 'bold'
+                }).setOrigin(0.5, 0);
+            });
+
+            this.registry.events.on('changedata', () => this.refresh());
+            this.refresh();
+        }
+
+        refresh() {
+            const s = this.registry.get('state');
+            if (!s) return;
+            this.subtitle.setText(`Sprint ${s.sprint} | Dia ${s.day}/${s.maxDays} | Total: ${s.totalDays}`);
+            this.stats['Cliente'].setText(MOOD_EMOJIS[s.clientMood]);
+            this.stats['Moedas'].setText(`🪙 ${s.money}`).setColor('#ffd34e');
+            this.stats['Bugs'].setText(`🐛 ${s.bugs}`).setColor(s.bugs >= 10 ? '#ff4757' : '#ff7675');
+            this.stats['Ações'].setText(`⚡ ${s.actionsLeft}`).setColor('#74b9ff');
+            this.stats['Café'].setText(`☕ ${s.coffee}%`).setColor(s.coffee < 20 ? '#ff7675' : '#ffa502');
+        }
+    }
+
+    // =============================================================
+    //  Aba de navegação (Tabs) compartilhada
+    // =============================================================
+    function buildTabs(scene, active) {
+        const tabs = [
+            { key: 'req',     label: '1. CLIENTE',  sceneKey: 'RequirementsScene' },
+            { key: 'team',    label: '2. TIME',     sceneKey: 'TeamScene' },
+            { key: 'backlog', label: '3. BACKLOG',  sceneKey: 'BacklogScene' },
+            { key: 'sprint',  label: '4. SPRINT',   sceneKey: 'SprintScene' }
+        ];
+        const yTop = 74;
+        const tabH = 36;
+        const tabW = GAME_WIDTH / tabs.length;
+        const unlocked = scene.registry.get('unlockedTabs') || { req: true };
+
+        tabs.forEach((t, i) => {
+            const isActive = t.key === active;
+            const isUnlocked = unlocked[t.key];
+            const bg = scene.add.rectangle(i * tabW, yTop, tabW, tabH, isActive ? COLORS.panel : COLORS.panelDark)
+                .setOrigin(0, 0);
+            if (isActive) {
+                scene.add.rectangle(i * tabW, yTop + tabH - 4, tabW, 4, COLORS.secondary).setOrigin(0, 0);
+            }
+            const txt = scene.add.text(i * tabW + tabW / 2, yTop + tabH / 2, t.label, {
+                fontFamily: '"Press Start 2P", cursive',
+                fontSize: '10px',
+                color: isActive ? '#2ed573' : (isUnlocked ? '#cfd2d6' : '#747d8c')
+            }).setOrigin(0.5).setAlpha(isUnlocked ? 1 : 0.5);
+
+            if (isUnlocked && !isActive) {
+                bg.setInteractive({ useHandCursor: true });
+                bg.on('pointerdown', () => {
+                    scene.scene.start(t.sceneKey);
+                });
+                bg.on('pointerover', () => txt.setColor('#ffffff'));
+                bg.on('pointerout', () => txt.setColor('#cfd2d6'));
+            }
+        });
+
+        return yTop + tabH;
+    }
+
+    // =============================================================
+    //  Cena: Requisitos (Cliente)
+    // =============================================================
+    class RequirementsScene extends Phaser.Scene {
+        constructor() { super({ key: 'RequirementsScene' }); }
+        create() {
+            const contentTop = buildTabs(this, 'req');
+            const feature = this.registry.get('state').currentFeature;
+
+            this.add.text(GAME_WIDTH / 2, contentTop + 20, 'Reunião de Requisitos', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '14px', color: '#a8e6a3'
+            }).setOrigin(0.5);
+
+            this.add.text(GAME_WIDTH / 2, contentTop + 50, `Produto: ${feature.name}`, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '14px', color: '#ffffff', fontStyle: 'bold'
+            }).setOrigin(0.5);
+
+            // Painel: funcionais
+            const panelW = 400;
+            const panelH = 240;
+            const py = contentTop + 80;
+            const leftX = GAME_WIDTH / 2 - panelW / 2 - 20;
+            const rightX = GAME_WIDTH / 2 + 20;
+
+            makePanel(this, leftX, py, panelW, panelH, { fill: 0x2f3542, stroke: COLORS.secondary, originX: 0, originY: 0 });
+            this.add.text(leftX + 12, py + 10, '✅  REQUISITOS FUNCIONAIS', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '13px', color: '#2ed573', fontStyle: 'bold'
+            });
+            feature.reqFunc.forEach((r, i) => {
+                this.add.text(leftX + 16, py + 40 + i * 28, `• ${r}`, {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '12px', color: '#e0e0e0',
+                    wordWrap: { width: panelW - 32 }
+                });
+            });
+
+            makePanel(this, rightX, py, panelW, panelH, { fill: 0x2f3542, stroke: COLORS.accent, originX: 0, originY: 0 });
+            this.add.text(rightX + 12, py + 10, '🚀  NÃO FUNCIONAIS', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '13px', color: '#1e90ff', fontStyle: 'bold'
+            });
+            feature.reqNFunc.forEach((r, i) => {
+                this.add.text(rightX + 16, py + 40 + i * 28, `• ${r}`, {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '12px', color: '#e0e0e0',
+                    wordWrap: { width: panelW - 32 }
+                });
+            });
+
+            // Custo de investimento
+            if (feature.cost > 0) {
+                this.add.text(GAME_WIDTH / 2, py + panelH + 20, `Investimento necessário: 🪙 ${feature.cost}`, {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '13px', color: '#ffd34e', fontStyle: 'bold'
+                }).setOrigin(0.5);
+            }
+
+            makeButton(this, GAME_WIDTH / 2, GAME_HEIGHT - 40, 360, 50, 'Entendido! Ir para o Time', {
+                color: COLORS.secondary, shadow: COLORS.green,
+                onClick: () => this.acceptRequirements()
+            });
+        }
+
+        acceptRequirements() {
+            const state = this.registry.get('state');
+            const feature = state.currentFeature;
+            if (state.money < feature.cost) {
+                // Substitui por freela genérico
+                state.currentFeature = {
+                    level: 0, name: 'Freela: Site do Petshop', cost: 0, required: 100, reward: 100,
+                    reqFunc: ['Ajustar botões quebrados do site.'],
+                    reqNFunc: ['Urgência: cliente furioso.'],
+                    tasks: [
+                        { id: 1, text: '1. Achar o Bug' },
+                        { id: 2, text: '2. Codar a correção' }
+                    ],
+                    correctOrder: [1, 2]
+                };
+                this.registry.set('state', state);
+                this.showModal('Sem verba!', `Faltam 🪙${feature.cost} para investir. Te dei um freela para juntar caixa!`);
+                return;
+            }
+            state.money -= feature.cost;
+            this.registry.set('state', state);
+            const unlocked = this.registry.get('unlockedTabs') || {};
+            unlocked.team = true;
+            this.registry.set('unlockedTabs', unlocked);
+            this.scene.start('TeamScene');
+        }
+
+        showModal(title, msg) {
+            const overlay = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.7).setDepth(2000);
+            const panel = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 500, 240, COLORS.panel).setStrokeStyle(4, COLORS.accent).setDepth(2001);
+            const titleT = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 80, title, {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '14px', color: '#ffd34e'
+            }).setOrigin(0.5).setDepth(2002);
+            const msgT = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, msg, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '14px', color: '#ffffff',
+                wordWrap: { width: 440 }, align: 'center'
+            }).setOrigin(0.5).setDepth(2002);
+            const btn = makeButton(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 60, 200, 44, 'Ok', {
+                color: COLORS.secondary, shadow: COLORS.green,
+                onClick: () => {
+                    overlay.destroy(); panel.destroy(); titleT.destroy(); msgT.destroy(); btn.destroy();
+                    this.scene.restart();
+                }
+            });
+            btn.setDepth(2002);
+        }
+    }
+
+    // =============================================================
+    //  Cena: Time
+    // =============================================================
+    class TeamScene extends Phaser.Scene {
+        constructor() { super({ key: 'TeamScene' }); }
+        create() {
+            const contentTop = buildTabs(this, 'team');
+            const state = this.registry.get('state');
+            state.selectedTeamIds = [];
+            this.registry.set('state', state);
+
+            this.add.text(GAME_WIDTH / 2, contentTop + 16, 'Monte sua Equipe', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '14px', color: '#74b9ff'
+            }).setOrigin(0.5);
+
+            this.counterText = this.add.text(GAME_WIDTH / 2, contentTop + 42, 'Escolha 0/3 talentos', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '13px', color: '#cfd2d6'
+            }).setOrigin(0.5);
+
+            this.cards = [];
+            const cols = 4;
+            const cardW = 200;
+            const cardH = 128;
+            const gap = 8;
+            const totalW = cols * cardW + (cols - 1) * gap;
+            const startX = (GAME_WIDTH - totalW) / 2 + cardW / 2;
+            const startY = contentTop + 70 + cardH / 2;
+            ALL_CANDIDATES.forEach((cand, i) => {
+                const col = i % cols;
+                const row = Math.floor(i / cols);
+                const x = startX + col * (cardW + gap);
+                const y = startY + row * (cardH + gap);
+                this.cards.push(this.makeCard(cand, x, y, cardW, cardH));
+            });
+
+            this.confirmBtn = makeButton(this, GAME_WIDTH / 2, GAME_HEIGHT - 34, 360, 44, 'Confirmar Contratações', {
+                color: COLORS.secondary, shadow: COLORS.green,
+                onClick: () => this.confirmTeam()
+            });
+            this.confirmBtn.setEnabled(false);
+        }
+
+        makeCard(cand, x, y, w, h) {
+            const c = this.add.container(x, y);
+            const bg = this.add.rectangle(0, 0, w, h, COLORS.card).setStrokeStyle(3, COLORS.border);
+            const emoji = this.add.text(-w / 2 + 24, 0, cand.emoji, { fontSize: '28px' }).setOrigin(0.5);
+            const name = this.add.text(-w / 2 + 50, -h / 2 + 16, cand.name, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '14px', color: '#ffffff', fontStyle: 'bold'
+            }).setOrigin(0, 0);
+            const role = this.add.text(-w / 2 + 50, -h / 2 + 34, cand.role, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '10px', color: cand.color, fontStyle: 'bold'
+            }).setOrigin(0, 0);
+            const desc = this.add.text(-w / 2 + 8, -h / 2 + 58, cand.desc, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '10px', color: '#cfd2d6',
+                wordWrap: { width: w - 16 }
+            }).setOrigin(0, 0);
+            const stats = this.add.text(0, h / 2 - 14, `Prog ${cand.prog}  •  BugFix ${cand.bugFix}  •  ⚡${cand.cost}`, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '10px', color: '#ffd34e', fontStyle: 'bold'
+            }).setOrigin(0.5);
+
+            c.add([bg, emoji, name, role, desc, stats]);
+            c.bg = bg;
+            c.cand = cand;
+            c.selected = false;
+
+            bg.setInteractive({ useHandCursor: true });
+            bg.on('pointerdown', () => this.toggle(c));
+            return c;
+        }
+
+        toggle(card) {
+            const state = this.registry.get('state');
+            const id = card.cand.id;
+            const idx = state.selectedTeamIds.indexOf(id);
+            if (idx > -1) {
+                state.selectedTeamIds.splice(idx, 1);
+            } else {
+                if (state.selectedTeamIds.length >= 3) return;
+                state.selectedTeamIds.push(id);
+            }
+            this.registry.set('state', state);
+            this.refresh();
+        }
+
+        refresh() {
+            const state = this.registry.get('state');
+            const n = state.selectedTeamIds.length;
+            this.counterText.setText(`Escolha ${n}/3 talentos`);
+            this.cards.forEach(c => {
+                const sel = state.selectedTeamIds.includes(c.cand.id);
+                if (sel) {
+                    c.bg.setStrokeStyle(4, COLORS.secondary);
+                    c.bg.setFillStyle(0x2f3640);
+                } else {
+                    c.bg.setStrokeStyle(3, COLORS.border);
+                    c.bg.setFillStyle(COLORS.card);
+                }
+                c.setAlpha(!sel && n >= 3 ? 0.45 : 1);
+            });
+            this.confirmBtn.setEnabled(n === 3);
+        }
+
+        confirmTeam() {
+            const state = this.registry.get('state');
+            state.myTeam = state.selectedTeamIds.map(id => {
+                const c = ALL_CANDIDATES.find(x => x.id === id);
+                return { ...c, energy: 100 };
+            });
+            state.requiredProgress = state.currentFeature.required;
+            state.progress = 0;
+            // embaralha backlog
+            state.currentBacklogOrder = [...state.currentFeature.tasks].sort(() => Math.random() - 0.5);
+            this.registry.set('state', state);
+            const unlocked = this.registry.get('unlockedTabs') || {};
+            unlocked.backlog = true;
+            this.registry.set('unlockedTabs', unlocked);
+            this.scene.start('BacklogScene');
+        }
+    }
+
+    // =============================================================
+    //  Cena: Backlog
+    // =============================================================
+    class BacklogScene extends Phaser.Scene {
+        constructor() { super({ key: 'BacklogScene' }); }
+        create() {
+            const contentTop = buildTabs(this, 'backlog');
+            const state = this.registry.get('state');
+
+            this.add.text(GAME_WIDTH / 2, contentTop + 16, 'Refinar Backlog', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '14px', color: '#fff59d'
+            }).setOrigin(0.5);
+            this.add.text(GAME_WIDTH / 2, contentTop + 42, `Produto: ${state.currentFeature.name}`, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '12px', color: '#cfd2d6'
+            }).setOrigin(0.5);
+            this.add.text(GAME_WIDTH / 2, contentTop + 62, 'Ordene de cima → baixo. Acertar tudo dá bônus!', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '11px', color: '#a4b0be'
+            }).setOrigin(0.5);
+
+            this.itemsContainer = this.add.container(0, 0);
+            this.renderList();
+
+            makeButton(this, GAME_WIDTH / 2, GAME_HEIGHT - 36, 360, 46, 'Validar Ordem e Iniciar Sprint!', {
+                color: COLORS.yellow, shadow: 0xe67e22,
+                onClick: () => this.validate()
+            });
+        }
+
+        renderList() {
+            this.itemsContainer.removeAll(true);
+            const state = this.registry.get('state');
+            const list = state.currentBacklogOrder;
+            const startY = 200;
+            const h = 54;
+            list.forEach((task, idx) => {
+                const y = startY + idx * (h + 8);
+                const w = 600;
+                const x = GAME_WIDTH / 2 - w / 2;
+                const bg = this.add.rectangle(x, y, w, h, COLORS.card).setOrigin(0, 0).setStrokeStyle(2, COLORS.border);
+                const txt = this.add.text(x + 16, y + h / 2, task.text, {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '14px', color: '#ffffff', fontStyle: 'bold'
+                }).setOrigin(0, 0.5);
+
+                const btnUp = this.add.rectangle(x + w - 80, y + h / 2, 32, 32, COLORS.border).setStrokeStyle(2, 0xffffff);
+                const upT = this.add.text(x + w - 80, y + h / 2, '▲', { fontSize: '14px', color: '#fff' }).setOrigin(0.5);
+                const btnDown = this.add.rectangle(x + w - 40, y + h / 2, 32, 32, COLORS.border).setStrokeStyle(2, 0xffffff);
+                const downT = this.add.text(x + w - 40, y + h / 2, '▼', { fontSize: '14px', color: '#fff' }).setOrigin(0.5);
+
+                if (idx > 0) {
+                    btnUp.setInteractive({ useHandCursor: true });
+                    btnUp.on('pointerdown', () => this.move(idx, -1));
+                    btnUp.on('pointerover', () => btnUp.setFillStyle(COLORS.accent));
+                    btnUp.on('pointerout', () => btnUp.setFillStyle(COLORS.border));
+                } else {
+                    btnUp.setAlpha(0.3); upT.setAlpha(0.3);
+                }
+                if (idx < list.length - 1) {
+                    btnDown.setInteractive({ useHandCursor: true });
+                    btnDown.on('pointerdown', () => this.move(idx, 1));
+                    btnDown.on('pointerover', () => btnDown.setFillStyle(COLORS.accent));
+                    btnDown.on('pointerout', () => btnDown.setFillStyle(COLORS.border));
+                } else {
+                    btnDown.setAlpha(0.3); downT.setAlpha(0.3);
+                }
+                this.itemsContainer.add([bg, txt, btnUp, upT, btnDown, downT]);
+            });
+        }
+
+        move(idx, dir) {
+            const state = this.registry.get('state');
+            const list = state.currentBacklogOrder;
+            const j = idx + dir;
+            if (j < 0 || j >= list.length) return;
+            [list[idx], list[j]] = [list[j], list[idx]];
+            this.registry.set('state', state);
+            this.renderList();
+        }
+
+        validate() {
+            const state = this.registry.get('state');
+            let ok = true;
+            for (let i = 0; i < state.currentBacklogOrder.length; i++) {
+                if (state.currentBacklogOrder[i].id !== state.currentFeature.correctOrder[i]) {
+                    ok = false; break;
+                }
+            }
+            let title, msg;
+            if (ok) {
+                state.money += 50;
+                state.actionsLeft += 2;
+                title = 'Planejamento Excelente!';
+                msg = 'Bônus: +🪙50 e +2 Ações!';
+            } else {
+                title = 'Ordem Subótima';
+                msg = 'O time vai construir mesmo assim, mas sem bônus.';
+            }
+            this.registry.set('state', state);
+            const unlocked = this.registry.get('unlockedTabs') || {};
+            unlocked.sprint = true;
+            this.registry.set('unlockedTabs', unlocked);
+            this.showModal(title, msg, () => {
+                state.day = 1;
+                state.bugs = 0;
+                state.coffee = 100;
+                this.registry.set('state', state);
+                this.scene.start('SprintScene');
+            });
+        }
+
+        showModal(title, msg, onOk) {
+            const overlay = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.75).setDepth(2000);
+            const panel = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 500, 240, COLORS.panel).setStrokeStyle(4, COLORS.accent).setDepth(2001);
+            const titleT = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 80, title, {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '14px', color: '#ffd34e'
+            }).setOrigin(0.5).setDepth(2002);
+            const msgT = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, msg, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '14px', color: '#ffffff',
+                wordWrap: { width: 440 }, align: 'center'
+            }).setOrigin(0.5).setDepth(2002);
+            const btn = makeButton(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 60, 220, 44, 'Começar Sprint', {
+                color: COLORS.secondary, shadow: COLORS.green,
+                onClick: () => {
+                    overlay.destroy(); panel.destroy(); titleT.destroy(); msgT.destroy(); btn.destroy();
+                    onOk && onOk();
+                }
+            });
+            btn.setDepth(2002);
+        }
+    }
+
+    // =============================================================
+    //  Cena: Sprint — onde acontece o jogo de verdade
+    // =============================================================
+    class SprintScene extends Phaser.Scene {
+        constructor() { super({ key: 'SprintScene' }); }
+
+        create() {
+            const contentTop = buildTabs(this, 'sprint');
+            const state = this.registry.get('state');
+
+            // Painel superior: progresso + canvas do produto
+            this.add.rectangle(20, contentTop + 12, GAME_WIDTH - 40, 150, 0x111119, 0.3)
+                .setOrigin(0, 0).setStrokeStyle(2, COLORS.border);
+
+            this.featureText = this.add.text(40, contentTop + 28, state.currentFeature.name, {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '12px', color: '#fff59d'
+            });
+
+            this.progLabel = this.add.text(40, contentTop + 62, 'Progresso do Sprint', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '12px', color: '#ffffff', fontStyle: 'bold'
+            });
+            this.progPercent = this.add.text(550, contentTop + 62, '0%', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '12px', color: '#ffffff', fontStyle: 'bold'
+            }).setOrigin(1, 0);
+
+            // Barra de progresso
+            this.add.rectangle(40, contentTop + 88, 520, 22, 0x2f3542).setOrigin(0, 0).setStrokeStyle(2, 0xffffff);
+            this.progFill = this.add.rectangle(42, contentTop + 90, 0, 18, COLORS.secondary).setOrigin(0, 0);
+
+            // Canvas (visualização do produto)
+            this.productGfx = this.add.graphics();
+            this.productGfx.x = 600;
+            this.productGfx.y = contentTop + 16;
+            this.drawProduct();
+
+            // Área dos membros do time
+            const officeTop = contentTop + 180;
+            this.add.rectangle(20, officeTop, GAME_WIDTH - 40, GAME_HEIGHT - officeTop - 80, 0x111119, 0.3)
+                .setOrigin(0, 0).setStrokeStyle(2, COLORS.border);
+            this.add.text(GAME_WIDTH / 2, officeTop + 10, 'A FÁBRICA DE SOFTWARE', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '11px', color: '#74b9ff'
+            }).setOrigin(0.5, 0);
+
+            this.devUI = [];
+            const team = state.myTeam;
+            const slotW = (GAME_WIDTH - 80) / team.length;
+            team.forEach((dev, i) => {
+                const cx = 40 + slotW * i + slotW / 2;
+                const baseY = officeTop + 50;
+                const ui = {};
+                // barra de energia
+                this.add.rectangle(cx - 50, baseY, 100, 8, 0x2f3542).setOrigin(0, 0).setStrokeStyle(1, 0xffffff);
+                ui.energyBar = this.add.rectangle(cx - 49, baseY + 1, 98, 6, 0x2ed573).setOrigin(0, 0);
+                // emoji do dev
+                ui.charEmoji = this.add.text(cx, baseY + 50, dev.emoji, { fontSize: '40px' }).setOrigin(0.5);
+                ui.charY = baseY + 50;
+                // nome
+                this.add.text(cx, baseY + 86, dev.name, {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '13px', color: '#ffffff', fontStyle: 'bold'
+                }).setOrigin(0.5);
+                this.add.text(cx, baseY + 100, dev.role, {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '10px', color: dev.color
+                }).setOrigin(0.5);
+
+                // botão de ação
+                ui.btn = makeButton(this, cx, baseY + 138, slotW - 20, 40, dev.actionName, {
+                    color: COLORS.secondary, shadow: COLORS.green,
+                    onClick: () => this.teamAction(i)
+                });
+                this.devUI.push(ui);
+            });
+
+            // Botões globais
+            this.dailyBtn = makeButton(this, GAME_WIDTH / 2 - 130, GAME_HEIGHT - 36, 230, 50, '🗣  DAILY (Descansar)', {
+                color: COLORS.accent, shadow: 0x0984e3,
+                onClick: () => this.gameActionDaily()
+            });
+            this.coffeeBtn = makeButton(this, GAME_WIDTH / 2 + 130, GAME_HEIGHT - 36, 230, 50, '☕  CAFÉ (-🪙10)', {
+                color: COLORS.yellow, shadow: 0xe67e22,
+                onClick: () => this.gameActionCoffee()
+            });
+
+            this.refreshSprintUI();
+        }
+
+        teamAction(index) {
+            const state = this.registry.get('state');
+            if (state.actionsLeft <= 0) return;
+            const dev = state.myTeam[index];
+            const ui = this.devUI[index];
+
+            if (dev.energy < dev.cost) {
+                floatingText(this, ui.charEmoji.x, ui.charY - 20, 'Sem Força!', '#ff4757');
+                return;
+            }
+            state.actionsLeft--;
+            dev.energy -= dev.cost;
+
+            // bounce do personagem
+            this.tweens.add({
+                targets: ui.charEmoji,
+                y: ui.charY - 14,
+                yoyo: true,
+                duration: 200,
+                repeat: 1
+            });
+
+            // gasto de café
+            const coffeeDrop = dev.role === 'DevOps' ? 25 : 15;
+            state.coffee = Math.max(0, state.coffee - coffeeDrop);
+
+            if (dev.role === 'Tech Lead') {
+                state.myTeam.forEach((d, i) => {
+                    if (i !== index) d.energy = Math.min(100, d.energy + 30);
+                });
+                floatingText(this, ui.charEmoji.x, ui.charY - 20, 'Time motivado!', '#ffa502');
+            } else if (dev.role === 'Redes') {
+                state.actionsLeft += 2;
+                floatingText(this, ui.charEmoji.x, ui.charY - 20, '+2 Ações!', '#1e90ff');
+            } else {
+                let p = dev.prog;
+                if (state.bugs >= 10 && dev.bugFix === 0) {
+                    p = 0;
+                    floatingText(this, ui.charEmoji.x, ui.charY - 20, 'Travado por Bugs!', '#ff4757');
+                } else if (state.coffee < 20 && p > 0) {
+                    p = Math.floor(p / 2);
+                    floatingText(this, ui.charEmoji.x, ui.charY - 20, 'Sem café... lento', '#ffa502');
+                }
+                if (p > 0) {
+                    const real = p + Phaser.Math.Between(0, 4);
+                    state.progress += real;
+                    floatingText(this, ui.charEmoji.x, ui.charY - 40, `+${real}%`, '#2ed573');
+                    const chanceBug = dev.role === 'Frontend' ? 0.7 : 0.4;
+                    if (Math.random() < chanceBug) {
+                        const generated = dev.role === 'Frontend' ? 2 : 1;
+                        state.bugs += generated;
+                        floatingText(this, ui.charEmoji.x + 30, ui.charY - 20, `+${generated} 🐛`, '#ff4757');
+                    }
+                }
+                if (dev.bugFix > 0 && state.bugs > 0) {
+                    const fixed = Math.min(state.bugs, dev.bugFix);
+                    state.bugs -= fixed;
+                    floatingText(this, ui.charEmoji.x - 30, ui.charY - 20, `-${fixed} 🐛`, '#1e90ff');
+                }
+            }
+
+            this.registry.set('state', state);
+            this.refreshSprintUI();
+            this.checkEndOfDay();
+        }
+
+        gameActionDaily() {
+            const state = this.registry.get('state');
+            if (state.actionsLeft <= 0) return;
+            state.actionsLeft--;
+            state.myTeam.forEach(d => d.energy = Math.min(100, d.energy + 40));
+            if (this.devUI[1]) {
+                floatingText(this, this.devUI[1].charEmoji.x, this.devUI[1].charY - 20, 'Motivados!', '#ffffff');
+            }
+            this.registry.set('state', state);
+            this.refreshSprintUI();
+            this.checkEndOfDay();
+        }
+
+        gameActionCoffee() {
+            const state = this.registry.get('state');
+            if (state.actionsLeft <= 0 || state.money < 10) {
+                floatingText(this, this.coffeeBtn.x, this.coffeeBtn.y - 30, 'Sem dinheiro!', '#ff4757');
+                return;
+            }
+            state.actionsLeft--;
+            state.money -= 10;
+            state.coffee = 100;
+            if (this.devUI[1]) {
+                floatingText(this, this.devUI[1].charEmoji.x, this.devUI[1].charY - 20, 'Café quentinho!', '#ffd34e');
+            }
+            this.registry.set('state', state);
+            this.refreshSprintUI();
+            this.checkEndOfDay();
+        }
+
+        checkEndOfDay() {
+            const state = this.registry.get('state');
+            if (state.actionsLeft <= 0) {
+                this.time.delayedCall(600, () => {
+                    state.day++;
+                    state.totalDays++;
+                    state.actionsLeft = 4;
+                    if (state.day > state.maxDays) {
+                        this.registry.set('state', state);
+                        this.endSprint();
+                    } else {
+                        state.myTeam.forEach(d => d.energy = Math.min(100, d.energy + 20));
+                        this.registry.set('state', state);
+                        this.showModal('Fim do Dia', `O time foi dormir. Começando o Dia ${state.day} de ${state.maxDays}.`, 'Continuar');
+                    }
+                });
+            }
+        }
+
+        endSprint() {
+            const state = this.registry.get('state');
+            const isComplete = state.progress >= state.requiredProgress;
+            const bugPenalty = state.bugs * 15;
+            let msg = '';
+            if (isComplete) {
+                let earnings = state.currentFeature.reward - bugPenalty;
+                if (earnings < 0) earnings = 0;
+                msg += `✅ Aprovado pelo Cliente!\nPagamento: +🪙${state.currentFeature.reward}\n`;
+                if (state.bugs > 0) {
+                    msg += `Desconto por ${state.bugs} bugs: -🪙${bugPenalty}\n`;
+                    state.clientMood = Math.max(0, state.clientMood - 1);
+                } else {
+                    state.clientMood = Math.min(4, state.clientMood + 1);
+                }
+                msg += `\nLucro Real: 🪙${earnings}`;
+                state.money += earnings;
+                if (state.currentFeature.level > 0 && state.currentFeature.level !== 99) {
+                    state.productLevel = state.currentFeature.level;
+                }
+            } else {
+                const pct = Math.floor(state.progress / state.requiredProgress * 100);
+                msg += `❌ Incompleto!\nO time só fez ${pct}%.\nO cliente não pagou nada.`;
+                state.clientMood = Math.max(0, state.clientMood - 2);
+            }
+            state.sprint++;
+            state.bugs = 0;
+            this.registry.set('state', state);
+            this.showModal('Review do Sprint', msg, 'Próximos Requisitos', () => {
+                // Carrega próxima feature
+                const nextLevel = state.productLevel + 1;
+                const next = FEATURE_LIST.find(f => f.level === nextLevel) ||
+                    {
+                        level: nextLevel,
+                        name: `Upgrade #${nextLevel}`,
+                        cost: 100 + nextLevel * 30,
+                        required: 200 + nextLevel * 40,
+                        reward: 250 + nextLevel * 60,
+                        reqFunc: ['Adicionar mais melhorias na baladeira.'],
+                        reqNFunc: ['Manter qualidade e segurança.'],
+                        tasks: [
+                            { id: 1, text: '1. Planejar' },
+                            { id: 2, text: '2. Construir' },
+                            { id: 3, text: '3. Testar' }
+                        ],
+                        correctOrder: [1, 2, 3]
+                    };
+                state.currentFeature = next;
+                this.registry.set('state', state);
+                const unlocked = { req: true };
+                this.registry.set('unlockedTabs', unlocked);
+                this.scene.start('RequirementsScene');
+            });
+        }
+
+        refreshSprintUI() {
+            const state = this.registry.get('state');
+            const perc = Math.min(100, Math.floor(state.progress / state.requiredProgress * 100));
+            this.progFill.width = (perc / 100) * 516;
+            this.progPercent.setText(`${perc}%`);
+            state.myTeam.forEach((dev, i) => {
+                const ui = this.devUI[i];
+                ui.energyBar.width = (dev.energy / 100) * 98;
+                let color = 0x2ed573;
+                if (dev.energy < 30) color = 0xff4757;
+                else if (dev.energy < 60) color = 0xffa502;
+                ui.energyBar.setFillStyle(color);
+                ui.btn.setEnabled(state.actionsLeft > 0 && dev.energy >= dev.cost);
+            });
+            this.dailyBtn.setEnabled(state.actionsLeft > 0);
+            this.coffeeBtn.setEnabled(state.actionsLeft > 0 && state.money >= 10);
+            this.drawProduct();
+        }
+
+        drawProduct() {
+            const g = this.productGfx;
+            const state = this.registry.get('state');
+            const W = 280;
+            const H = 130;
+            g.clear();
+            // Céu
+            g.fillStyle(0x87ceeb, 1);
+            g.fillRect(0, 0, W, H * 0.7);
+            // Grama
+            g.fillStyle(0x7bed9f, 1);
+            g.fillRect(0, H * 0.7, W, H * 0.3);
+            // Nuvens
+            g.fillStyle(0xffffff, 1);
+            g.fillRect(20, 15, 30, 8);
+            g.fillRect(180, 25, 40, 10);
+
+            const cx = W / 2;
+            const cy = H * 0.85;
+            g.fillStyle(0x8b4513, 1);
+            if (state.productLevel >= 1) {
+                // Madeira em Y
+                g.fillRect(cx - 6, cy - 50, 12, 50);
+                // Braços
+                g.save();
+                g.translateCanvas(cx - 6, cy - 50);
+                g.rotateCanvas(-Math.PI / 6);
+                g.fillRect(0, -30, 10, 30);
+                g.restore();
+                g.save();
+                g.translateCanvas(cx + 6, cy - 50);
+                g.rotateCanvas(Math.PI / 6);
+                g.fillRect(-10, -30, 10, 30);
+                g.restore();
+            } else {
+                g.fillRect(cx - 4, cy - 20, 8, 20);
+            }
+            if (state.productLevel >= 2) {
+                g.lineStyle(2, 0xff4500, 1);
+                g.beginPath();
+                g.moveTo(cx - 22, cy - 78);
+                g.lineTo(cx, cy - 56);
+                g.lineTo(cx + 22, cy - 78);
+                g.strokePath();
+            }
+            if (state.productLevel >= 3) {
+                g.fillStyle(0xa0522d, 1);
+                g.fillRect(cx - 10, cy - 62, 20, 7);
+                g.fillStyle(0x1e90ff, 1);
+                g.fillCircle(cx, cy - 58, 5);
+            }
+            if (state.productLevel >= 4) {
+                g.fillStyle(0xff0000, 1);
+                g.fillCircle(cx + 28, cy - 70, 3);
+            }
+
+            // Bugs
+            if (state.bugs > 0) {
+                g.fillStyle(0x000000, 1);
+                for (let i = 0; i < Math.min(state.bugs, 8); i++) {
+                    const bx = cx + Math.sin(i * 1.1) * 60;
+                    const by = cy - 80 + Math.cos(i * 0.7) * 40;
+                    g.fillCircle(bx, by, 3);
+                }
+            }
+        }
+
+        showModal(title, msg, btnText = 'Ok', onOk) {
+            const overlay = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.78).setDepth(2000);
+            const panel = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 540, 300, COLORS.panel).setStrokeStyle(4, COLORS.accent).setDepth(2001);
+            const titleT = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 110, title, {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '14px', color: '#ffd34e'
+            }).setOrigin(0.5).setDepth(2002);
+            const msgT = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, msg, {
+                fontFamily: 'Nunito, sans-serif', fontSize: '14px', color: '#ffffff',
+                wordWrap: { width: 480 }, align: 'center'
+            }).setOrigin(0.5).setDepth(2002);
+            const btn = makeButton(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 90, 260, 46, btnText, {
+                color: COLORS.secondary, shadow: COLORS.green,
+                onClick: () => {
+                    overlay.destroy(); panel.destroy(); titleT.destroy(); msgT.destroy(); btn.destroy();
+                    onOk && onOk();
+                }
+            });
+            btn.setDepth(2002);
+        }
+    }
+
+    // =============================================================
+    //  Cena: Boot — modal de boas-vindas + inicialização do estado
+    // =============================================================
+    class BootScene extends Phaser.Scene {
+        constructor() { super({ key: 'BootScene' }); }
+        create() {
+            const state = initialState();
+            state.currentFeature = FEATURE_LIST[0];
+            this.registry.set('state', state);
+            this.registry.set('unlockedTabs', { req: true });
+
+            this.scene.launch('HudScene');
+
+            // Modal de boas-vindas
+            const overlay = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.85).setDepth(2000);
+            const panel = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 600, 380, COLORS.panel).setStrokeStyle(4, COLORS.accent).setDepth(2001);
+            this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 150, 'BUGLAB', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '28px', color: '#ffd34e'
+            }).setOrigin(0.5).setDepth(2002);
+            this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 110, 'O simulador de devs', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '13px', color: '#a4b0be', fontStyle: 'italic'
+            }).setOrigin(0.5).setDepth(2002);
+            this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20,
+                'Você é o novo líder da BALADEIRA TECH!\n\n' +
+                'Para construir a melhor baladeira do mundo, gerencie sua equipe:\n' +
+                '1. Entenda os requisitos do cliente\n' +
+                '2. Monte um time com perfis variados\n' +
+                '3. Ordene o backlog para ganhar bônus\n' +
+                '4. Execute o sprint mandando o time trabalhar!', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '14px', color: '#ffffff',
+                align: 'center', wordWrap: { width: 540 }
+            }).setOrigin(0.5).setDepth(2002);
+            const btn = makeButton(this, GAME_WIDTH / 2 - 130, GAME_HEIGHT / 2 + 130, 220, 50, 'VAMOS LÁ!', {
+                color: COLORS.secondary, shadow: COLORS.green,
+                onClick: () => {
+                    this.scene.start('RequirementsScene');
+                }
+            });
+            btn.setDepth(2002);
+            const creditsBtn = makeButton(this, GAME_WIDTH / 2 + 130, GAME_HEIGHT / 2 + 130, 220, 50, 'CRÉDITOS', {
+                color: COLORS.accent, shadow: 0x0984e3,
+                onClick: () => this.scene.start('CreditsScene')
+            });
+            creditsBtn.setDepth(2002);
+        }
+    }
+
+    // =============================================================
+    //  Cena: Créditos
+    // =============================================================
+    class CreditsScene extends Phaser.Scene {
+        constructor() { super({ key: 'CreditsScene' }); }
+        create() {
+            this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, COLORS.panel).setOrigin(0, 0);
+
+            this.add.text(GAME_WIDTH / 2, 80, 'BUGLAB', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '36px', color: '#ffd34e'
+            }).setOrigin(0.5);
+
+            this.add.text(GAME_WIDTH / 2, 140, 'CRÉDITOS', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '18px', color: '#2ed573'
+            }).setOrigin(0.5);
+
+            this.add.rectangle(GAME_WIDTH / 2, 230, 600, 110, 0x111119, 0.6)
+                .setStrokeStyle(2, COLORS.border);
+            this.add.text(GAME_WIDTH / 2, 200,
+                'Trabalho para conclusão da disciplina de\nEngenharia de Software para Educação.', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '15px', color: '#ffffff',
+                align: 'center', fontStyle: 'bold', wordWrap: { width: 560 }
+            }).setOrigin(0.5, 0);
+
+            this.add.text(GAME_WIDTH / 2, 370, 'MEMBROS', {
+                fontFamily: '"Press Start 2P", cursive', fontSize: '14px', color: '#74b9ff'
+            }).setOrigin(0.5);
+
+            const members = ['Izaías Araújo', 'Djany', 'Maiara'];
+            members.forEach((name, i) => {
+                this.add.text(GAME_WIDTH / 2, 410 + i * 36, `• ${name}`, {
+                    fontFamily: 'Nunito, sans-serif', fontSize: '18px', color: '#ffffff', fontStyle: 'bold'
+                }).setOrigin(0.5);
+            });
+
+            this.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 110, 'Feito com Phaser 3', {
+                fontFamily: 'Nunito, sans-serif', fontSize: '12px', color: '#a4b0be', fontStyle: 'italic'
+            }).setOrigin(0.5);
+
+            makeButton(this, GAME_WIDTH / 2, GAME_HEIGHT - 50, 240, 50, 'VOLTAR', {
+                color: COLORS.secondary, shadow: COLORS.green,
+                onClick: () => this.scene.start('BootScene')
+            });
+        }
+    }
+
+    // =============================================================
+    //  Configuração e bootstrap do Phaser
+    // =============================================================
+    const config = {
+        type: Phaser.AUTO,
+        parent: 'game-root',
+        width: GAME_WIDTH,
+        height: GAME_HEIGHT,
+        backgroundColor: '#2a2a40',
+        scale: {
+            mode: Phaser.Scale.FIT,
+            autoCenter: Phaser.Scale.CENTER_BOTH
+        },
+        scene: [BootScene, HudScene, RequirementsScene, TeamScene, BacklogScene, SprintScene, CreditsScene]
+    };
+
+    new Phaser.Game(config);
+    </script>
+</body>
+</html>
